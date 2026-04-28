@@ -2,71 +2,95 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
-import Navbar from "./components/Navbar";
-import Footer from "./components/Footer";
-import WhatsAppFloat from "./components/WhatsAppFloat";
-import { ThemeProvider } from "./contexts/ThemeContext";
-import { LanguageProvider } from "./contexts/LanguageContext";
-import Index from "./pages/Index";
-import Packs from "./pages/Packs";
-import Advertisement from "./pages/Advertisement";
-import Development from "./pages/Development";
-import Automation from "./pages/Automation";
-import Workflow from "./pages/Workflow";
-import Contact from "./pages/Contact";
-import LoginPage from "./pages/LoginPage";
-import RegisterPage from "./pages/RegisterPage";
-import ClientDashboard from "./pages/ClientDashboard";
-import AdminLogin from "./pages/AdminLogin";
-import AdminDashboard from "./pages/AdminDashboard";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { AuthProvider, useAuth } from "./contexts/AuthContext";
+import ProtectedRoute from "./components/growth-partners/ProtectedRoute";
+
+// Growth Partners Pages
+import LoginPage from "./pages/growth-partners/LoginPage";
+import AdminLayout from "./pages/growth-partners/AdminLayout";
+import AdminDashboard from "./pages/growth-partners/AdminDashboard";
+import AdminAgents from "./pages/growth-partners/AdminAgents";
+import AdminImport from "./pages/growth-partners/AdminImport";
+import AdminReport from "./pages/growth-partners/AdminReport";
+import AgentDashboard from "./pages/growth-partners/AgentDashboard";
+import AgentProfile from "./pages/growth-partners/AgentProfile";
+import ChangePassword from "./pages/growth-partners/ChangePassword";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
 
-const Shell = () => {
-  const location = useLocation();
-  const isAdmin = location.pathname.startsWith("/admin");
-  return (
-    <>
-      {!isAdmin && <Navbar />}
-      {isAdmin && <Navbar />}
-      <Routes>
-        <Route path="/" element={<Index />} />
-        <Route path="/packs" element={<Packs />} />
-        <Route path="/advertisement" element={<Advertisement />} />
-        <Route path="/development" element={<Development />} />
-        <Route path="/automation" element={<Automation />} />
-        <Route path="/workflow" element={<Workflow />} />
-        <Route path="/contact" element={<Contact />} />
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/register" element={<RegisterPage />} />
-        <Route path="/dashboard" element={<ClientDashboard />} />
-        <Route path="/admin/login" element={<AdminLogin />} />
-        <Route path="/admin" element={<AdminDashboard />} />
-        <Route path="*" element={<NotFound />} />
-      </Routes>
-      {!isAdmin && <Footer />}
-      <WhatsAppFloat />
-    </>
+const RootRedirect = () => {
+  const { user, isLoading } = useAuth();
+  if (isLoading) return null;
+  if (!user) return <Navigate to="/login" replace />;
+  if (user.role === 'admin') return <Navigate to="/admin" replace />;
+  return <Navigate to="/agent" replace />;
+};
 
+const AppRoutes = () => {
+  return (
+    <Routes>
+      <Route path="/login" element={<LoginPage />} />
+      
+      {/* Root redirection based on role */}
+      <Route path="/" element={<RootRedirect />} />
+
+      {/* Admin Routes */}
+      <Route path="/admin" element={
+        <ProtectedRoute allowedRoles={['admin']}>
+          <AdminLayout />
+        </ProtectedRoute>
+      }>
+        <Route index element={<AdminDashboard />} />
+        <Route path="agents" element={<AdminAgents />} />
+        <Route path="import" element={<AdminImport />} />
+        <Route path="report" element={<AdminReport />} />
+        <Route path="password" element={<ChangePassword />} />
+      </Route>
+
+      {/* Agent Routes */}
+      <Route path="/agent" element={
+        <ProtectedRoute allowedRoles={['agent']}>
+          <AgentDashboard />
+        </ProtectedRoute>
+      } />
+      <Route path="/agent/profile" element={
+        <ProtectedRoute allowedRoles={['agent']}>
+          <AgentProfile />
+        </ProtectedRoute>
+      } />
+      <Route path="/agent/password" element={
+        <ProtectedRoute>
+          <ChangePassword />
+        </ProtectedRoute>
+      } />
+
+      {/* Global Change Password (for forced change) */}
+      <Route path="/change-password" element={
+        <ProtectedRoute>
+          <ChangePassword />
+        </ProtectedRoute>
+      } />
+
+      <Route path="*" element={<NotFound />} />
+    </Routes>
   );
 };
 
 const App = () => (
   <QueryClientProvider client={queryClient}>
-    <ThemeProvider>
-      <LanguageProvider>
-        <TooltipProvider>
-          <Toaster />
-          <Sonner />
-          <BrowserRouter>
-            <Shell />
-          </BrowserRouter>
-        </TooltipProvider>
-      </LanguageProvider>
-    </ThemeProvider>
+    <AuthProvider>
+      <TooltipProvider>
+        <Toaster />
+        <Sonner />
+        <BrowserRouter>
+          <AppRoutes />
+        </BrowserRouter>
+      </TooltipProvider>
+    </AuthProvider>
   </QueryClientProvider>
 );
 
 export default App;
+
